@@ -268,6 +268,27 @@ header{ padding:46px 0 8px; text-align:center; }
 .btn-copy.done{ background:#9DB48E; }
 .btn-line{ background:#fff; color:#06C755; border:1.5px solid #06C755; }
 
+/* ---------- お客様情報 ---------- */
+.cust{ margin-top:22px; padding-top:18px; border-top:1px dashed var(--line); }
+.cust-ttl{ font-family:"Shippori Mincho",serif; font-weight:600; font-size:.95rem;
+  color:var(--sumi); margin:0 0 4px; letter-spacing:.06em; }
+.cust-lead{ font-size:.72rem; color:var(--nezu); margin:0 0 12px; line-height:1.7; }
+.field{ display:block; margin-bottom:12px; }
+.field-label{ display:block; font-size:.78rem; color:var(--sumi); margin-bottom:5px; }
+.field input{ width:100%; font:inherit; font-size:16px; color:var(--sumi);
+  background:#fff; border:1px solid var(--line); border-radius:10px; padding:11px 12px; }
+.field input:focus{ outline:none; border-color:var(--sakura); box-shadow:0 0 0 3px #F3E3E9; }
+.req-mini{ font-size:.62rem; color:#fff; background:var(--sakura); border-radius:6px;
+  padding:1px 6px; margin-left:6px; vertical-align:1px; }
+.opt-mini{ font-size:.62rem; color:var(--nezu); border:1px solid var(--line); border-radius:6px;
+  padding:0 5px; margin-left:6px; vertical-align:1px; }
+.hp{ position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+.btn-submit{ background:var(--sumi); color:#fff; box-shadow:0 12px 24px -12px rgba(76,70,80,.7); }
+.btn-submit:disabled{ opacity:.55; cursor:default; }
+.submit-msg{ font-size:.8rem; line-height:1.8; border-radius:12px; padding:12px 14px; margin-top:14px; }
+.submit-msg.ok{ background:#EEF3EA; color:#56704A; border:1px solid #D5E2CD; }
+.submit-msg.err{ background:#FBF1F4; color:var(--sakura-d); border:1px solid #F0D9E0; }
+
 .preview{ margin-top:14px; background:#F8F2F4; border:1px dashed var(--line);
   border-radius:12px; padding:14px 16px; font-size:.8rem; color:var(--sumi);
   white-space:pre-wrap; line-height:1.95; font-family:"Zen Kaku Gothic New",sans-serif; }
@@ -360,6 +381,10 @@ const LINE_URL = "https://lin.ee/ozMLzKb";
 // ★ 受付スイッチ：受付中は true、上限に達したら false に変えてね
 const ACCEPTING = true;
 
+// ★ 申し込み内容をNotionに送る先（Google Apps Script の「ウェブアプリ URL」）
+//   空文字 "" のままなら、今まで通り「コピーしてLINEで送る」だけになります。
+const ORDER_API_URL = "";
+
 // 受付終了中に表示する次回受付開始日（例: "11月10日"）。未定なら空文字 ""
 const NEXT_OPEN = "";
 
@@ -415,7 +440,8 @@ const MOODS2 = ["日常に", "ハレの日に", "推し活に"];
    =========================================================== */
 
 const yen = n => "¥" + n.toLocaleString("ja-JP");
-const state = { productId:null, kanagu:"pierce", colorMode:null, colorTones:[], colorShade:null, colorNG:[], colorMoods:[], qty:1, urgent:false };
+const state = { productId:null, kanagu:"pierce", colorMode:null, colorTones:[], colorShade:null, colorNG:[], colorMoods:[], qty:1, urgent:false,
+  customer:{ name:"", lineName:"", zip:"", address:"", phone:"" }, submit:"idle" };
 
 const $ = s => document.querySelector(s);
 
@@ -463,7 +489,7 @@ function renderGrid(){
   document.querySelectorAll(".card").forEach(c=>{
     c.onclick = ()=>{
       state.productId = c.dataset.p;
-      state.kanagu = "pierce"; state.colorMode=null; state.colorTones=[]; state.colorShade=null; state.colorNG=[]; state.colorMoods=[]; state.qty=1; state.urgent=false;
+      state.kanagu = "pierce"; state.colorMode=null; state.colorTones=[]; state.colorShade=null; state.colorNG=[]; state.colorMoods=[]; state.qty=1; state.urgent=false; state.submit="idle";
       renderGrid(); renderRest(); 
       $("#step2").scrollIntoView({behavior:"smooth", block:"start"});
     };
@@ -706,8 +732,9 @@ function buildMessage(){
   const lines=[
     "🌿 環 -ring- オーダー 🌿",
     "━━━━━━━━━━",
-    `🌸 お品｜${p.name}（${p.yomi}）`,
   ];
+  if(state.customer.name.trim()) lines.push(`👤 お名前｜${state.customer.name.trim()}`);
+  lines.push(`🌸 お品｜${p.name}（${p.yomi}）`);
   if(isPierce()) lines.push(`🪡 金具｜${state.kanagu==="earring"?"イヤリングに変更":"ピアスのまま"}`);
   if(isOrig){
     lines.push("🎨 デザイン｜完全オリジナル（LINEにてご相談）");
@@ -785,20 +812,143 @@ function renderSummary(){
       ${total}
       ${shippingNote}
       <p class="sum-note">最終金額は受付確定時にご案内します。</p>
+      ${ORDER_API_URL ? customerFormHtml() : ""}
+      <div id="submitArea">${submitAreaHtml()}</div>
+    </div>`;
+  bindCustomerForm();
+  bindActions();
+}
+
+/* ---- お客様情報の入力欄（ORDER_API_URL があるときだけ表示） ---- */
+function customerFormHtml(){
+  const c = state.customer;
+  const esc = v => String(v).replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+  const locked = state.submit==="done" ? "disabled" : "";
+  const field = (key, label, req, attrs) => `
+    <label class="field">
+      <span class="field-label">${label}${req ? '<span class="req-mini">必須</span>' : '<span class="opt-mini">任意</span>'}</span>
+      <input data-c="${key}" value="${esc(c[key])}" ${attrs} ${locked} />
+    </label>`;
+  return `
+    <div class="cust">
+      <p class="cust-ttl">お客様情報</p>
+      <p class="cust-lead">ご入力いただいた情報は、オーダーのご連絡・発送のためだけに使います。</p>
+      ${field("name", "お名前", true, 'autocomplete="name" maxlength="50"')}
+      ${field("lineName", "LINEのお名前", true, 'maxlength="50" placeholder="LINEで表示されているお名前"')}
+      ${field("zip", "郵便番号", false, 'autocomplete="postal-code" inputmode="numeric" maxlength="10" placeholder="123-4567"')}
+      ${field("address", "ご住所", false, 'autocomplete="street-address" maxlength="200"')}
+      ${field("phone", "電話番号", false, 'autocomplete="tel" inputmode="tel" maxlength="20"')}
+      <div class="hp" aria-hidden="true"><input id="hp-website" tabindex="-1" autocomplete="off" /></div>
+    </div>`;
+}
+
+function bindCustomerForm(){
+  document.querySelectorAll("[data-c]").forEach(inp=>{
+    inp.oninput = ()=>{
+      state.customer[inp.dataset.c] = inp.value;
+      $("#preview").textContent = buildMessage();
+      const btn = $("#submitBtn");
+      if(btn) btn.disabled = !customerReady() || state.submit==="sending";
+    };
+  });
+}
+
+function customerReady(){
+  return state.customer.name.trim() !== "" && state.customer.lineName.trim() !== "";
+}
+
+/* ---- 申し込み・コピー・LINE ボタン ---- */
+function submitAreaHtml(){
+  const lineButtons = `
       <div class="actions">
         <button class="btn btn-copy" id="copyBtn">この内容をコピーする</button>
         <a class="btn btn-line" href="${LINE_URL}" target="_blank" rel="noopener">公式LINEを開いて送る</a>
       </div>
-      <div class="preview" id="preview">${buildMessage()}</div>
-    </div>`;
+      <div class="preview" id="preview">${buildMessage()}</div>`;
+  if(!ORDER_API_URL) return lineButtons;
 
-  $("#copyBtn").onclick = async (e)=>{
+  if(state.submit==="done") return `
+      <p class="submit-msg ok">🌸 お申し込みを受け付けました。<br>
+        最後に、下のボタンから<b>公式LINEにこの内容を送って</b>ください。LINEでのやりとりで受付確定となります。</p>
+      ${lineButtons}`;
+
+  const err = state.submit==="error" ? `
+      <p class="submit-msg err">送信できませんでした🙇‍♀️<br>
+        お手数ですが、もう一度お試しいただくか、下の内容をコピーして公式LINEへお送りください。</p>` : "";
+  const sending = state.submit==="sending";
+  return `
+      <div class="actions">
+        <button class="btn btn-submit" id="submitBtn" ${(!customerReady() || sending) ? "disabled" : ""}>
+          ${sending ? "送信しています…" : "この内容で申し込む"}</button>
+      </div>
+      ${err}
+      ${state.submit==="error" ? lineButtons : `<div class="preview" id="preview">${buildMessage()}</div>`}`;
+}
+
+function bindActions(){
+  const submitBtn = $("#submitBtn");
+  if(submitBtn) submitBtn.onclick = submitOrder;
+  const copyBtn = $("#copyBtn");
+  if(!copyBtn) return;
+
+  copyBtn.onclick = async (e)=>{
     const txt=buildMessage(); const btn=e.currentTarget;
     try{ await navigator.clipboard.writeText(txt); }
     catch{ const t=document.createElement("textarea"); t.value=txt; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
     btn.textContent="コピーしました ✓ LINEに貼ってね"; btn.classList.add("done");
     setTimeout(()=>{ btn.textContent="この内容をコピーする"; btn.classList.remove("done"); },2400);
   };
+}
+
+/* ---- Notion へ送る内容 ---- */
+function buildPayload(){
+  const p = product();
+  const labels = ids => ids.map(id=>TONES.find(t=>t.id===id)?.label).filter(Boolean);
+  const shadeLabels = {light:"淡め", medium:"ふつう", deep:"深め", any:"おまかせ"};
+  const orig = isOriginal();
+  const sekai = !orig && state.colorMode==="sekai";
+  const hairMulti = p.cat==="hair" && state.qty>=2;
+  return {
+    website: ($("#hp-website") || {}).value || "",
+    customer: {
+      name: state.customer.name.trim(),
+      lineName: state.customer.lineName.trim(),
+      zip: state.customer.zip.trim(),
+      address: state.customer.address.trim(),
+      phone: state.customer.phone.trim(),
+    },
+    order: {
+      product: p.name,
+      category: p.cat,
+      kanagu: isPierce() ? (state.kanagu==="earring" ? "イヤリングに変更" : "ピアスのまま") : null,
+      orderType: orig ? "完全オリジナル" : (state.colorMode==="full" ? "フルオーダー" : "おまかせオーダー"),
+      tones: sekai ? labels(state.colorTones) : [],
+      shade: sekai && state.colorTones.length && state.colorShade ? shadeLabels[state.colorShade] : null,
+      ng: sekai ? labels(state.colorNG) : [],
+      moods: sekai ? state.colorMoods.slice() : [],
+      qty: state.qty,
+      urgent: state.urgent,
+      estimate: orig ? p.price : calcTotal(),
+      shipping: (orig || hairMulti) ? null : 185,
+      colorLabel: colorLabel(),
+      message: buildMessage(),
+    },
+  };
+}
+
+async function submitOrder(){
+  if(!customerReady() || state.submit==="sending") return;
+  state.submit = "sending";
+  $("#submitArea").innerHTML = submitAreaHtml();
+  try{
+    // text/plain で送ると Apps Script に余計な事前確認なしで届きます
+    const res = await fetch(ORDER_API_URL, { method:"POST", body: JSON.stringify(buildPayload()) });
+    const out = await res.json();
+    state.submit = out.ok ? "done" : "error";
+  }catch(err){
+    state.submit = "error";
+  }
+  renderSummary();
 }
 
 renderGrid();</script>
