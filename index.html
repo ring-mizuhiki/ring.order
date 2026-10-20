@@ -758,7 +758,7 @@ function buildMessage(){
   if(isOrig){
     lines.push(`📦 送料｜別途ご案内します`);
   } else {
-    lines.push(`📦 送料｜${isHairMulti ? "複数点のため要確認（LINEにてご相談ください）" : "¥185（クリックポスト）"}`);
+    lines.push(`📦 送料｜${isHairMulti ? "複数点のため要確認（LINEにてご相談ください）" : "¥240（クリックポスト）"}`);
   }
   lines.push("━━━━━━━━━━");
   if(isOrig){
@@ -803,7 +803,7 @@ function renderSummary(){
     ? `<p class="sum-note">📦 送料：別途ご案内します<br>（サイズにより配送方法が変わります）</p>`
     : isHair && state.qty >= 2
     ? `<p class="sum-note sum-note-warn">🪡 ヘアアクセサリーを複数点ご注文の場合、サイズにより送料が変わることがあります。LINEにてご確認ください。</p>`
-    : `<p class="sum-note">📦 送料：¥185（クリックポスト）<br>※ヘアアクセサリーを複数点ご注文の場合は送料が変わる場合があります。</p>`;
+    : `<p class="sum-note">📦 送料：¥240（クリックポスト）<br>※ヘアアクセサリーを複数点ご注文の場合は送料が変わる場合があります。</p>`;
 
   box.innerHTML = `
     <div class="summary">
@@ -929,7 +929,7 @@ function buildPayload(){
       qty: state.qty,
       urgent: state.urgent,
       estimate: orig ? p.price : calcTotal(),
-      shipping: (orig || hairMulti) ? null : 185,
+      shipping: (orig || hairMulti) ? null : 240,
       colorLabel: colorLabel(),
       message: buildMessage(),
     },
