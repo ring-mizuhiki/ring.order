@@ -382,6 +382,7 @@ const PRODUCT_IMGS = {
 
 // 公式LINEのURL（友だち追加 or トークを開くリンク）に差し替え
 const LINE_URL = "https://lin.ee/ozMLzKb";
+const LINE_ID = "@531mpnmy"; // 公式LINEのベーシックID（申し込み内容を入力済みでトークを開くのに使う）
 
 // ★ 受付スイッチ：受付中は true、上限に達したら false に変えてね
 const ACCEPTING = true;
@@ -860,6 +861,8 @@ function bindCustomerForm(){
     inp.oninput = ()=>{
       state.customer[inp.dataset.c] = inp.value;
       $("#preview").textContent = buildMessage();
+      const lineBtn = document.querySelector(".btn-line");
+      if(lineBtn) lineBtn.href = lineMessageUrl();
       const btn = $("#submitBtn");
       if(btn) btn.disabled = !customerReady() || state.submit==="sending";
     };
@@ -871,12 +874,17 @@ function customerReady(){
     && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.customer.email.trim());
 }
 
+/* ---- 公式LINEのトークを、申し込み内容が入力された状態で開くURL ---- */
+function lineMessageUrl(){
+  return LINE_ID ? `https://line.me/R/oaMessage/${LINE_ID}/?${encodeURIComponent(buildMessage())}` : LINE_URL;
+}
+
 /* ---- 申し込み・コピー・LINE ボタン ---- */
 function submitAreaHtml(){
   const lineButtons = `
       <div class="actions">
         <button class="btn btn-copy" id="copyBtn">この内容をコピーする</button>
-        <a class="btn btn-line" href="${LINE_URL}" target="_blank" rel="noopener">公式LINEを開いて送る</a>
+        <a class="btn btn-line" href="${lineMessageUrl()}" target="_blank" rel="noopener">公式LINEに内容を送る</a>
       </div>
       <div class="preview" id="preview">${buildMessage()}</div>`;
   if(!ORDER_API_URL) return lineButtons;
