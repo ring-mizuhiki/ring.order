@@ -282,6 +282,7 @@ header{ padding:46px 0 8px; text-align:center; }
 .line-guide summary{ cursor:pointer; color:var(--sakura-d); text-decoration:underline; text-underline-offset:3px; }
 .line-guide p{ margin:8px 0; line-height:1.7; }
 .line-guide img{ display:block; width:100%; max-width:320px; margin:0 auto; border-radius:10px; border:1px solid var(--line); }
+.field-note{ margin:-6px 0 14px; font-size:.72rem; color:var(--nezu); line-height:1.7; }
 .req-mini{ font-size:.62rem; color:#fff; background:var(--sakura); border-radius:6px;
   padding:1px 6px; margin-left:6px; vertical-align:1px; }
 .opt-mini{ font-size:.62rem; color:var(--nezu); border:1px solid var(--line); border-radius:6px;
@@ -445,7 +446,7 @@ const MOODS2 = ["日常に", "ハレの日に", "推し活に"];
 
 const yen = n => "¥" + n.toLocaleString("ja-JP");
 const state = { productId:null, kanagu:"pierce", colorMode:null, colorTones:[], colorShade:null, colorNG:[], colorMoods:[], qty:1, urgent:false,
-  customer:{ name:"", lineName:"", zip:"", address:"", phone:"" }, submit:"idle" };
+  customer:{ name:"", lineName:"", email:"", zip:"", address:"", phone:"" }, submit:"idle" };
 
 const $ = s => document.querySelector(s);
 
@@ -738,6 +739,7 @@ function buildMessage(){
     "━━━━━━━━━━",
   ];
   if(state.customer.name.trim()) lines.push(`👤 お名前｜${state.customer.name.trim()}`);
+  if(state.customer.email.trim()) lines.push(`✉️ メール｜${state.customer.email.trim()}`);
   lines.push(`🌸 お品｜${p.name}（${p.yomi}）`);
   if(isPierce()) lines.push(`🪡 金具｜${state.kanagu==="earring"?"イヤリングに変更":"ピアスのまま"}`);
   if(isOrig){
@@ -844,6 +846,8 @@ function customerFormHtml(){
         <p>LINEアプリの下の「ホーム」をタップすると、いちばん上に出てくるお名前が「表示名」です。公式LINEでお客様を見つけるために使います。</p>
         <img src="line-name-guide.jpg" alt="LINEアプリのホーム画面。いちばん上に表示されている名前が表示名です" loading="lazy" />
       </details>
+      ${field("email", "メールアドレス", false, 'type="email" autocomplete="email" inputmode="email" maxlength="100" placeholder="example@mail.com"')}
+      <p class="field-note">LINEでのご連絡が万が一取れなかった場合にのみ、使用させていただきます。</p>
       ${field("zip", "郵便番号", false, 'autocomplete="postal-code" inputmode="numeric" maxlength="10" placeholder="123-4567"')}
       ${field("address", "ご住所", false, 'autocomplete="street-address" maxlength="200"')}
       ${field("phone", "電話番号", false, 'autocomplete="tel" inputmode="tel" maxlength="20"')}
@@ -922,6 +926,7 @@ function buildPayload(){
     customer: {
       name: state.customer.name.trim(),
       lineName: state.customer.lineName.trim(),
+      email: state.customer.email.trim(),
       zip: state.customer.zip.trim(),
       address: state.customer.address.trim(),
       phone: state.customer.phone.trim(),
