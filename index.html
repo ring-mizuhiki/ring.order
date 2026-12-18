@@ -278,6 +278,10 @@ header{ padding:46px 0 8px; text-align:center; }
 .field input{ width:100%; font:inherit; font-size:16px; color:var(--sumi);
   background:#fff; border:1px solid var(--line); border-radius:10px; padding:11px 12px; }
 .field input:focus{ outline:none; border-color:var(--sakura); box-shadow:0 0 0 3px #F3E3E9; }
+.line-guide{ margin:-4px 0 14px; font-size:.74rem; color:var(--nezu); }
+.line-guide summary{ cursor:pointer; color:var(--sakura-d); text-decoration:underline; text-underline-offset:3px; }
+.line-guide p{ margin:8px 0; line-height:1.7; }
+.line-guide img{ display:block; width:100%; max-width:320px; margin:0 auto; border-radius:10px; border:1px solid var(--line); }
 .req-mini{ font-size:.62rem; color:#fff; background:var(--sakura); border-radius:6px;
   padding:1px 6px; margin-left:6px; vertical-align:1px; }
 .opt-mini{ font-size:.62rem; color:var(--nezu); border:1px solid var(--line); border-radius:6px;
@@ -834,7 +838,12 @@ function customerFormHtml(){
       <p class="cust-ttl">お客様情報</p>
       <p class="cust-lead">ご入力いただいた情報は、オーダーのご連絡・発送のためだけに使います。</p>
       ${field("name", "お名前", true, 'autocomplete="name" maxlength="50"')}
-      ${field("lineName", "LINEのお名前", true, 'maxlength="50" placeholder="LINEで表示されているお名前"')}
+      ${field("lineName", "LINEの表示名", true, 'maxlength="50" placeholder="LINEで表示されているお名前"')}
+      <details class="line-guide">
+        <summary>LINEの表示名って？（見つけ方）</summary>
+        <p>LINEアプリの下の「ホーム」をタップすると、いちばん上に出てくるお名前が「表示名」です。公式LINEでお客様を見つけるために使います。</p>
+        <img src="line-name-guide.jpg" alt="LINEアプリのホーム画面。いちばん上に表示されている名前が表示名です" loading="lazy" />
+      </details>
       ${field("zip", "郵便番号", false, 'autocomplete="postal-code" inputmode="numeric" maxlength="10" placeholder="123-4567"')}
       ${field("address", "ご住所", false, 'autocomplete="street-address" maxlength="200"')}
       ${field("phone", "電話番号", false, 'autocomplete="tel" inputmode="tel" maxlength="20"')}
