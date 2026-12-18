@@ -892,8 +892,9 @@ function submitAreaHtml(){
   if(state.submit==="done") return `
       <p class="submit-msg ok">🌸 お申し込みを受け付けました。<br>
         ご入力のメールアドレスに、受付確認のメールをお送りしました（届かないときは迷惑メールフォルダもご確認ください）。<br>
-        最後に、下のボタンから<b>公式LINEにこの内容を送って</b>ください。LINEでのやりとりで受付確定となります。</p>
-      ${lineButtons}`;
+        公式LINEのトークに申し込み内容が入っているので、<b>「送信」を押して</b>ください。<br>
+        <small>LINEが開かないときは<a href="${lineMessageUrl()}" target="_blank" rel="noopener">こちら</a>から開けます。</small></p>
+      <div class="preview" id="preview">${buildMessage()}</div>`;
 
   const err = state.submit==="error" ? `
       <p class="submit-msg err">送信できませんでした🙇‍♀️<br>
@@ -902,7 +903,7 @@ function submitAreaHtml(){
   return `
       <div class="actions">
         <button class="btn btn-submit" id="submitBtn" ${(!customerReady() || sending) ? "disabled" : ""}>
-          ${sending ? "送信しています…" : "この内容で申し込む"}</button>
+          ${sending ? "送信しています…" : "この内容で申し込む（LINEが開きます）"}</button>
       </div>
       ${err}
       ${state.submit==="error" ? lineButtons : `<div class="preview" id="preview">${buildMessage()}</div>`}`;
@@ -960,19 +961,17 @@ function buildPayload(){
   };
 }
 
-async function submitOrder(){
-  if(!customerReady() || state.submit==="sending") return;
-  state.submit = "sending";
-  $("#submitArea").innerHTML = submitAreaHtml();
-  try{
-    // text/plain で送ると Apps Script に余計な事前確認なしで届きます
-    const res = await fetch(ORDER_API_URL, { method:"POST", body: JSON.stringify(buildPayload()) });
-    const out = await res.json();
-    state.submit = out.ok ? "done" : "error";
-  }catch(err){
-    state.submit = "error";
-  }
+function submitOrder(){
+  if(!customerReady() || state.submit==="sending" || state.submit==="done") return;
+  const lineUrl = lineMessageUrl();
+  const body = JSON.stringify(buildPayload());
+  // keepalive：このあとLINEへ移っても、送信は最後まで届きます
+  // （Notionに登録できなかったときは、Apps Script があやかさんにメールで知らせます）
+  try{ fetch(ORDER_API_URL, { method:"POST", body: body, keepalive:true }).catch(()=>{}); }catch(err){}
+  state.submit = "done";
   renderSummary();
+  // 押したその場で公式LINEのトークを開き、申し込み内容を入力済みにする
+  location.href = lineUrl;
 }
 
 renderGrid();</script>
